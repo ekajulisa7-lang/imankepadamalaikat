@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Petualangan Istana Bintang Iman</title>
+    <!-- Tailwind CSS untuk styling responsif dan cepat -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Ramah Anak -->
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-blue: #87CEEB;
+            --grass-green: #32CD32;
+            --sun-yellow: #FFD700;
+        }
+        body {
+            font-family: 'Comic Neue', cursive;
+            background-color: var(--sky-blue);
+            overflow: hidden; /* Mencegah scroll, seperti game betulan */
+            touch-action: manipulation; /* Optimasi sentuhan di HP */
+            user-select: none;
+        }
+        h1, h2, h3, .bintang-font { font-family: 'Fredoka One', cursive; }
+        
+        /* Animasi Kustom */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        
+        @keyframes walk {
+            0% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-10px) rotate(5deg); }
+            50% { transform: translateY(0) rotate(0deg); }
+            75% { transform: translateY(-10px) rotate(-5deg); }
+            100% { transform: translateY(0) rotate(0deg); }
+        }
+        .animate-walk { animation: walk 0.6s infinite; }
+
+        @keyframes talk {
+            0% { transform: scaleY(0.2); }
+            100% { transform: scaleY(1.2); }
+        }
+        
+        /* Mata Berkedip */
+        @keyframes blink {
+            0%, 96%, 98% { transform: scaleY(1); }
+            97% { transform: scaleY(0.1); }
+        }
+        .eye { animation: blink 4s infinite; }
+        
+        /* Mulut Berbicara diatur oleh JS */
+        .is-talking .mouth { animation: talk 0.2s alternate infinite; transform-origin: bottom; }
+
+        @keyframes shine {
+            0% { opacity: 0.5; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0.5; transform: scale(0.8); }
+        }
+        .animate-shine { animation: shine 2s infinite; }
+
+        /* Transisi Layar */
+        .screen {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            height: 100vh;
+            width: 100vw;
+            position: absolute;
+            top: 0; left: 0;
+            flex-direction: column;
+        }
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* Awan Latar Belakang */
+        .clouds { position: absolute; top: 10%; width: 100%; z-index: -1; opacity: 0.8;}
+        .cloud { fill: white; opacity: 0.8; }
+        
+        .btn-game {
+            background-color: var(--sun-yellow);
+            border-bottom: 5px solid #DAA520;
+            border-radius: 9999px;
+            padding: 1rem 2rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #8B4513;
+            transition: transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-align: center;
+            cursor: pointer;
+        }
+        .btn-game:active {
+            transform: translateY(5px);
+            border-bottom: 0px solid #DAA520;
+            margin-top: 5px;
+        }
+        .btn-game:hover { filter: brightness(1.1); }
+
+        .tree-item { transition: all 0.3s; }
+        .tree-item.completed { filter: grayscale(0%); transform: scale(1.05); border: 4px solid var(--sun-yellow); }
+        .tree-item:not(.completed) { filter: grayscale(30%); border: 4px solid transparent; }
+
+        /* Styling Mencocokkan */
+        .match-btn { transition: all 0.2s; }
+        .match-btn.selected { border-color: var(--sun-yellow); background-color: #FEF3C7; transform: scale(1.05); }
+        .match-btn.matched { background-color: #D1FAE5; color: #065F46; border-color: #10B981; pointer-events: none; opacity: 0.7;}
+    </style>
+</head>
+<body>
+
+    <!-- Awan Animasi Background -->
+    <div class="clouds">
+        <svg width="200" height="100" viewBox="0 0 100 50" style="position: absolute; left: 10%; animation: float 4s infinite;">
+            <path class="cloud" d="M10,30 Q20,10 40,30 Q60,10 80,30 Q100,20 90,40 Q100,50 80,50 L20,50 Q0,50 10,30 Z"/>
+        </svg>
+        <svg width="150" height="80" viewBox="0 0 100 50" style="position: absolute; left: 70%; top: 50px; animation: float 5s infinite; animation-delay: 1s;">
+            <path class="cloud" d="M10,30 Q20,10 40,30 Q60,10 80,30 Q100,20 90,40 Q100,50 80,50 L20,50 Q0,50 10,30 Z"/>
+        </svg>
+    </div>
+
+    <!-- Karakter Bintang Iman (Pendamping) -->
+    <div id="guide-character" class="fixed bottom-4 left-4 z-50 hidden animate-float w-24 h-24 md:w-32 md:h-32">
+        <svg viewBox="0 0 100 100" width="100%" height="100%">
+            <polygon points="50,5 60,35 95,35 65,55 75,90 50,70 25,90 35,55 5,35 40,35" fill="#FFD700" stroke="#DAA520" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="40" cy="45" r="4" fill="black" class="eye"/>
+            <circle cx="60" cy="45" r="4" fill="black" class="eye"/>
+            <path d="M 45 55 Q 50 65 55 55" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" class="mouth"/>
+            <!-- Tangan -->
+            <path d="M 30 55 Q 15 50 10 30" fill="none" stroke="#FFD700" stroke-width="4" stroke-linecap="round" class="animate-wave"/>
+            <path d="M 70 55 Q 85 50 90 60" fill="none" stroke="#FFD700" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+    </div>
+
+    <!-- Kotak Dialog Subtitle -->
+    <div id="dialog-box" class="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-white border-4 border-yellow-400 rounded-3xl p-4 w-11/12 max-w-2xl text-center text-xl font-bold text-gray-800 shadow-xl z-40 hidden flex-col items-center gap-3">
+        <p id="dialog-text"></p>
+        <button id="btn-next-dialog" class="bg-blue-500 text-white px-6 py-2 rounded-full hidden hover:bg-blue-600 active:scale-95 text-lg">Lanjut <span class="text-2xl">➔</span></button>
+    </div>
+
+    <!-- SCREEN 0: Main Menu -->
+    <div id="screen-menu" class="screen active justify-center items-center p-4">
+        <div class="bg-white bg-opacity-90 rounded-3xl p-8 max-w-lg w-full text-center shadow-2xl border-8 border-yellow-400 animate-float">
+            <h1 class="bintang-font text-4xl md:text-5xl text-blue-600 mb-4 drop-shadow-md">Petualangan<br>Bintang Iman</h1>
+            <p class="text-xl mb-6 text-gray-700">Mari belajar tentang Malaikat Allah dengan cara yang seru!</p>
+            <button onclick="startGame()" class="btn-game w-full text-2xl flex items-center justify-center gap-2">
+                <span>▶</span> MULAI BERMAIN
+            </button>
+            <p class="mt-4 text-sm text-gray-500 font-bold">*Aktifkan suara perangkatmu ya!</p>
+        </div>
+    </div>
+
+    <!-- SCREEN: Pilih Karakter -->
+    <div id="screen-char" class="screen justify-center items-center p-4 bg-gradient-to-b from-sky-400 to-green-400">
+        <h2 class="text-3xl md:text-4xl text-white font-bold mb-8 text-center drop-shadow-lg">Pilih Karaktermu</h2>
+        <div class="flex gap-8 justify-center w-full max-w-2xl">
+            <!-- Alya -->
+            <div onclick="selectCharacter('Alya')" class="bg-white p-6 rounded-3xl text-center cursor-pointer border-4 border-transparent hover:border-pink-400 transform hover:scale-105 transition w-1/2 max-w-[200px] shadow-lg">
+                <svg viewBox="0 0 100 100" class="w-full h-32 mb-4">
+                    <circle cx="50" cy="35" r="25" fill="#FFE0BD"/> <!-- Wajah -->
+                    <path d="M 20 50 Q 50 10 80 50 Q 80 90 50 90 Q 20 90 20 50" fill="#FFB6C1"/> <!-- Kerudung Pink -->
+                    <circle cx="40" cy="35" r="3" fill="#000"/><circle cx="60" cy="35" r="3" fill="#000"/>
+                    <path d="M 45 45 Q 50 50 55 45" fill="none" stroke="#000" stroke-width="2"/>
+                    <rect x="30" y="70" width="40" height="30" fill="#FF69B4" rx="5"/> <!-- Baju -->
+                </svg>
+                <h3 class="text-2xl text-pink-600">Alya</h3>
+            </div>
+            <!-- Rafi -->
+            <div onclick="selectCharacter('Rafi')" class="bg-white p-6 rounded-3xl text-center cursor-pointer border-4 border-transparent hover:border-blue-400 transform hover:scale-105 transition w-1/2 max-w-[200px] shadow-lg">
+                <svg viewBox="0 0 100 100" class="w-full h-32 mb-4">
+                    <circle cx="50" cy="40" r="25" fill="#FFE0BD"/> <!-- Wajah -->
+                    <path d="M 25 35 Q 50 10 75 35 L 70 40 Q 50 20 30 40 Z" fill="#333"/> <!-- Rambut/Peci -->
+                    <circle cx="40" cy="40" r="3" fill="#000"/><circle cx="60" cy="40" r="3" fill="#000"/>
+                    <path d="M 45 50 Q 50 55 55 50" fill="none" stroke="#000" stroke-width="2"/>
+                    <rect x="30" y="65" width="40" height="35" fill="#4169E1" rx="5"/> <!-- Baju -->
+                </svg>
+                <h3 class="text-2xl text-blue-600">Rafi</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- AREA 1: Gerbang Cahaya -->
+    <div id="screen-area1" class="screen justify-center items-center p-4 bg-gradient-to-b from-blue-900 to-blue-500">
+        <h2 class="text-3xl text-yellow-300 font-bold mb-4 z-10 text-center">Pos 1: Gerbang Cahaya</h2>
+        <!-- Animasi Gerbang -->
+        <div id="gate-anim" class="relative w-64 h-80 mb-8 cursor-pointer z-10 flex justify-center items-center" onclick="triggerArea1Action()">
+            <!-- Kiri -->
+            <div id="gate-left" class="absolute left-0 w-1/2 h-full bg-yellow-600 border-4 border-yellow-800 rounded-tl-full transition-transform duration-1000 origin-left flex items-center justify-center">
+                <div class="w-4 h-4 bg-yellow-300 rounded-full"></div>
+            </div>
+            <!-- Kanan -->
+            <div id="gate-right" class="absolute right-0 w-1/2 h-full bg-yellow-600 border-4 border-yellow-800 rounded-tr-full transition-transform duration-1000 origin-right flex items-center justify-center">
+                <div class="w-4 h-4 bg-yellow-300 rounded-full"></div>
+            </div>
+            <!-- Cahaya di balik gerbang -->
+            <div id="gate-light" class="absolute w-full h-full bg-yellow-100 opacity-0 transition-opacity duration-1000 rounded-t-full shadow-[0_0_50px_20px_rgba(255,255,255,0.8)]"></div>
+            <p class="absolute bottom-4 text-white font-bold animate-pulse text-xl drop-shadow-md">Sentuh Gerbang</p>
+        </div>
+    </div>
+
+    <!-- AREA 2: Negeri Cahaya -->
+    <div id="screen-area2" class="screen justify-center items-center p-4 bg-gradient-to-b from-sky-200 to-white">
+        <h2 class="text-3xl text-blue-600 font-bold mb-4 z-10 text-center">Pos 2: Negeri Cahaya</h2>
+        <div class="grid grid-cols-2 gap-4 w-full max-w-lg z-10">
+            <!-- Interaksi Klik Fakta -->
+            <div onclick="showFact(1, 'Malaikat diciptakan Allah dari cahaya (Nur).')" class="bg-yellow-100 p-4 rounded-xl text-center border-4 border-yellow-400 cursor-pointer hover:bg-yellow-200 active:scale-95 shadow-md">
+                <div class="text-4xl mb-2">✨</div><p class="font-bold">Asal Mula</p>
+            </div>
+            <div onclick="showFact(2, 'Malaikat selalu taat dan patuh kepada perintah Allah.')" class="bg-blue-100 p-4 rounded-xl text-center border-4 border-blue-400 cursor-pointer hover:bg-blue-200 active:scale-95 shadow-md">
+                <div class="text-4xl mb-2">🤲</div><p class="font-bold">Sifat Taat</p>
+            </div>
+            <div onclick="showFact(3, 'Malaikat tidak makan dan tidak minum seperti manusia.')" class="bg-green-100 p-4 rounded-xl text-center border-4 border-green-400 cursor-pointer hover:bg-green-200 active:scale-95 shadow-md">
+                <div class="text-4xl mb-2">🚫🍔</div><p class="font-bold">Makan/Minum</p>
+            </div>
+            <div onclick="showFact(4, 'Malaikat tidak pernah tidur dan tidak pernah lelah.')" class="bg-purple-100 p-4 rounded-xl text-center border-4 border-purple-400 cursor-pointer hover:bg-purple-200 active:scale-95 shadow-md">
+                <div class="text-4xl mb-2">🚫😴</div><p class="font-bold">Tidur</p>
+            </div>
+        </div>
+        <div id="fact-display" class="mt-8 text-2xl font-bold text-center text-gray-800 bg-white p-4 rounded-xl shadow-lg border-2 border-gray-200 w-full max-w-lg min-h-[100px] flex items-center justify-center opacity-0 transition-opacity">
+            Sentuh kotak di atas!
+        </div>
+    </div>
+
+    <!-- AREA 3: Hutan Nama Malaikat -->
+    <div id="screen-area3" class="screen p-4 bg-gradient-to-b from-green-300 to-green-600 overflow-y-auto pb-40">
+        <h2 class="text-2xl text-white font-bold mt-4 text-center drop-shadow-md">Pos 3: Hutan Malaikat</h2>
+        <p class="text-center text-white mb-4 bg-black bg-opacity-30 rounded-full py-1 px-4 w-fit mx-auto">Sentuh semua pohon bercahaya!</p>
+        <div id="forest-grid" class="grid grid-cols-2 gap-4 w-full max-w-2xl mx-auto px-2">
+            <!-- Diisi oleh JS -->
+        </div>
+    </div>
+
+    <!-- AREA 4: Kota Anak Saleh -->
+    <div id="screen-area4" class="screen justify-center items-center p-4 bg-gradient-to-b from-orange-200 to-yellow-300">
+        <h2 class="text-3xl text-orange-700 font-bold mb-4 text-center">Pos 4: Kota Anak Saleh</h2>
+        <div class="bg-white p-6 rounded-3xl w-full max-w-xl shadow-xl relative text-center">
+            <h3 class="text-xl mb-4 font-bold text-gray-700">Contoh Sikap Iman Kepada Malaikat:</h3>
+            <div class="flex flex-col gap-3" id="good-deeds-list">
+                <!-- Diisi oleh JS animasi -->
+            </div>
+        </div>
+    </div>
+
+    <!-- AREA 5: Gunung Bintang (Mini Game Latihan) -->
+    <div id="screen-area5" class="screen justify-center items-center p-4 bg-gradient-to-b from-purple-400 to-blue-400">
+        <h2 class="text-3xl text-white font-bold mb-2 text-center drop-shadow-lg">Pos 5: Latihan Gunung Bintang</h2>
+        <div class="bg-white p-6 rounded-3xl w-full max-w-md shadow-xl text-center border-4 border-yellow-300">
+            <h3 id="train-q" class="text-2xl font-bold text-gray-800 mb-6">Malaikat Jibril tugasnya...</h3>
+            <div id="train-options" class="flex flex-col gap-4">
+                <button onclick="checkTrain(true)" class="bg-blue-100 border-2 border-blue-400 p-3 rounded-xl text-xl font-bold hover:bg-blue-200">Menyampaikan Wahyu</button>
+                <button onclick="checkTrain(false)" class="bg-blue-100 border-2 border-blue-400 p-3 rounded-xl text-xl font-bold hover:bg-blue-200">Menurunkan Hujan</button>
+            </div>
+            <div id="train-feedback" class="mt-4 text-2xl font-bold h-8 hidden"></div>
+        </div>
+    </div>
+
+    <!-- AREA 6: Istana Bintang Iman (Evaluasi) -->
+    <div id="screen-area6" class="screen p-4 bg-gradient-to-b from-blue-900 to-purple-900 justify-center items-center">
+        <!-- Tampilan Kastil / Istana Cahaya -->
+        <div class="w-full max-w-lg bg-white bg-opacity-10 backdrop-blur-md border border-white border-opacity-30 p-6 rounded-3xl text-center text-white shadow-2xl mb-20">
+            <h2 class="text-3xl font-bold mb-4 text-yellow-300 drop-shadow-md">Ujian Istana Bintang</h2>
+            
+            <!-- Area Kuis -->
+            <div id="quiz-container">
+                <div class="flex justify-between mb-4 text-lg font-bold">
+                    <span>Soal: <span id="quiz-progress">1/10</span></span>
+                    <span>⭐ <span id="quiz-score">0</span></span>
+                </div>
+                
+                <div id="quiz-question" class="text-2xl font-bold mb-6 min-h-[80px] bg-white bg-opacity-20 p-4 rounded-xl border border-white">
+                    Pertanyaan...
+                </div>
+
+                <!-- Opsi Pilihan Ganda / Benar Salah -->
+                <div id="quiz-options" class="flex flex-col gap-3">
+                    <!-- Diisi via JS -->
+                </div>
+
+                <!-- Opsi Mencocokkan -->
+                <div id="quiz-match" class="hidden">
+                    <p class="text-sm text-yellow-200 mb-2">Tap kartu kiri, lalu tap pasangannya di kanan!</p>
+                    <div class="flex justify-between gap-4">
+                        <div id="match-left" class="flex flex-col gap-2 w-1/2"></div>
+                        <div id="match-right" class="flex flex-col gap-2 w-1/2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN: Sertifikat -->
+    <div id="screen-certificate" class="screen justify-center items-center p-4 bg-gradient-to-tr from-yellow-300 to-yellow-500 overflow-y-auto">
+        <div class="bg-white p-6 rounded-3xl w-full max-w-2xl text-center shadow-2xl border-8 border-yellow-600 relative overflow-hidden">
+            <!-- Confetti SVG bg -->
+            <div class="absolute inset-0 z-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#FF0 2px, transparent 2px), radial-gradient(#F00 2px, transparent 2px); background-size: 30px 30px; background-position: 0 0, 15px 15px;"></div>
+            
+            <div class="relative z-10 flex flex-col items-center">
+                <h1 class="text-4xl text-green-600 font-bold mb-2">Alhamdulillah!</h1>
+                <p class="text-2xl text-gray-700 mb-6">Petualangan Selesai</p>
+                
+                <div class="flex gap-4 justify-center mb-6 text-2xl font-bold bg-gray-100 p-4 rounded-2xl w-full">
+                    <div class="text-green-600">Benar: <span id="res-correct">0</span></div>
+                    <div class="text-red-500">Salah: <span id="res-wrong">0</span></div>
+                </div>
+                
+                <div class="text-3xl mb-4 font-bold text-gray-800">Nilai Kamu: <span id="res-score" class="text-blue-600 text-5xl block mt-2">100</span></div>
+
+                <div id="cert-box" class="hidden flex flex-col items-center justify-center border-4 border-dashed border-yellow-500 p-6 rounded-2xl bg-yellow-50 w-full mt-4">
+                    <div class="text-5xl mb-2">🏆</div>
+                    <h2 class="text-2xl text-yellow-600 font-bold uppercase tracking-widest">Sertifikat</h2>
+                    <p class="text-lg text-gray-700">Diberikan kepada:</p>
+                    <h3 id="cert-name" class="text-3xl font-bold text-blue-600 my-2 underline">Nama</h3>
+                    <p class="font-bold text-green-600 text-xl border-t-2 border-gray-300 w-full pt-2 mt-2">PREDIKAT: SAHABAT MALAIKAT</p>
+                </div>
+
+                <div id="fail-box" class="hidden mt-4">
+                    <p class="text-xl text-gray-700">Tetap semangat belajar ya! Kamu pasti bisa di petualangan berikutnya.</p>
+                </div>
+
+                <button onclick="location.reload()" class="btn-game mt-8 w-full max-w-sm">Main Lagi</button>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+/**
+ * SISTEM INTI GAME
+ * Mengelola State, Audio, TTS, dan Navigasi
+ */
+
+// State Game
+const gameState = {
+    playerName: '',
+    currentArea: 0,
+    score: 0,
+    correct: 0,
+    wrong: 0,
+    treesClicked: 0
+};
+
+// Data Malaikat untuk Area 3
+const angels = [
+    { name: "Jibril", duty: "Menyampaikan Wahyu", icon: "📖" },
+    { name: "Mikail", duty: "Membagi Rezeki / Hujan", icon: "🌧️" },
+    { name: "Israfil", duty: "Meniup Sangkakala", icon: "🎺" },
+    { name: "Izrail", duty: "Mencabut Nyawa", icon: "⚡" },
+    { name: "Raqib", duty: "Mencatat Amal Baik", icon: "✅" },
+    { name: "Atid", duty: "Mencatat Amal Buruk", icon: "❌" },
+    { name: "Munkar", duty: "Menanya di Alam Kubur", icon: "❓" },
+    { name: "Nakir", duty: "Menanya di Alam Kubur", icon: "❓" },
+    { name: "Malik", duty: "Menjaga Pintu Neraka", icon: "🔥" },
+    { name: "Ridwan", duty: "Menjaga Pintu Surga", icon: "🕌" }
+];
+
+// Audio Context untuk SFX tanpa file eksternal (Synthesizer sederhana)
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new AudioContext();
+    }
+}
+
+function playTone(freq, type, duration, vol = 0.1) {
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+// Kumpulan Efek Suara
+const sfx = {
+    click: () => playTone(600, 'sine', 0.1),
+    correct: () => { playTone(800, 'triangle', 0.1); setTimeout(() => playTone(1200, 'triangle', 0.2), 100); },
+    wrong: () => playTone(300, 'sawtooth', 0.3),
+    gate: () => playTone(100, 'square', 0.5, 0.05),
+    star: () => { playTone(1046, 'sine', 0.1); setTimeout(() => playTone(1318, 'sine', 0.2), 100); setTimeout(() => playTone(1567, 'sine', 0.3), 200); }
+};
+
+// Sistem Text-to-Speech (Voice Over Karakter)
+let isSpeaking = false;
+function speakText(text, onEndCallback = null) {
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel(); // Stop prev audio
+        const msg = new SpeechSynthesisUtterance();
+        msg.text = text;
+        msg.lang = 'id-ID'; 
+        msg.rate = 0.9; // Agak lambat agar anak mudah paham
+        msg.pitch = 1.3; // Suara lucu anak/karakter
+        
+        msg.onstart = () => {
+            isSpeaking = true;
+            const guide = document.getElementById('guide-character');
+            if(guide) guide.classList.add('is-talking');
+        };
+        
+        msg.onend = () => {
+            isSpeaking = false;
+            const guide = document.getElementById('guide-character');
+            if(guide) guide.classList.remove('is-talking');
+            if(onEndCallback) onEndCallback();
+        };
+
+        window.speechSynthesis.speak(msg);
+    } else {
+        // Fallback jika browser tidak dukung TTS
+        if(onEndCallback) onEndCallback();
+    }
+}
+
+// Navigasi UI
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+function showGuide() {
+    document.getElementById('guide-character').classList.remove('hidden');
+}
+
+// Dialog Controller
+let currentDialogCallback = null;
+function playDialog(text, showNextBtn = true, autoNextCallback = null) {
+    const box = document.getElementById('dialog-box');
+    const txt = document.getElementById('dialog-text');
+    const btn = document.getElementById('btn-next-dialog');
+    
+    box.classList.remove('hidden');
+    box.classList.add('flex');
+    txt.innerHTML = text;
+    btn.classList.add('hidden');
+    
+    speakText(text, () => {
+        if(showNextBtn) {
+            btn.classList.remove('hidden');
+            btn.onclick = () => {
+                sfx.click();
+                box.classList.add('hidden');
+                if(autoNextCallback) autoNextCallback();
+            };
+        } else {
+            if(autoNextCallback) {
+                setTimeout(() => {
+                    box.classList.add('hidden');
+                    autoNextCallback();
+                }, 1000);
+            }
+        }
+    });
+}
+
+
+/**
+ * ALUR CERITA DAN AREA
+ */
+
+function startGame() {
+    initAudio();
+    sfx.click();
+    showScreen('screen-char');
+    // Minta izin audio via interaksi klik pertama
+    setTimeout(() => { speakText("Pilih karakter jagoanmu!"); }, 500);
+}
+
+function selectCharacter(name) {
+    sfx.click();
+    gameState.playerName = name;
+    showGuide();
+    
+    // Ganti animasi karakter utama jadi walking menuju Area 1
+    playDialog(`Halo ${name}! Aku Bintang Iman. Hari ini kita akan bertualang belajar tentang Malaikat Allah. Ayo kita mulai!`, true, startArea1);
+}
+
+// AREA 1 Logika
+function startArea1() {
+    showScreen('screen-area1');
+    playDialog("Kita tiba di Gerbang Cahaya. Apa itu iman kepada Malaikat? Iman berarti kita percaya dan yakin bahwa Malaikat Allah itu ada, meskipun kita tidak bisa melihatnya.", false);
+}
+
+function triggerArea1Action() {
+    if(isSpeaking) return; // tunggu ngomong selesai
+    sfx.gate();
+    document.getElementById('gate-left').style.transform = "rotateY(-90deg)";
+    document.getElementById('gate-right').style.transform = "rotateY(90deg)";
+    document.getElementById('gate-light').style.opacity = "1";
+    document.querySelector('#gate-anim p').classList.add('hidden');
+    
+    setTimeout(() => {
+        playDialog("MasyaAllah, gerbang terbuka! Ayo masuk ke Negeri Cahaya.", true, startArea2);
+    }, 1500);
+}
+
+// AREA 2 Logika
+let factsFound = 0;
+function startArea2() {
+    showScreen('screen-area2');
+    playDialog("Di Negeri ini, kita belajar sifat malaikat. Coba sentuh kotak-kotaknya ya!", false);
+}
+
+function showFact(id, text) {
+    sfx.click();
+    const display = document.getElementById('fact-display');
+    display.innerHTML = text;
+    display.style.opacity = "1";
+    speakText(text, () => {
+        factsFound++;
+        if(factsFound === 4) { // Cek semua ditekan walau bisa berulang
+            setTimeout(() => {
+                playDialog("Hebat! Kamu sudah tahu sifat Malaikat. Yuk lanjut ke Hutan Nama Malaikat!", true, startArea3);
+            }, 500);
+            factsFound = 0; // reset
+        }
+    });
+}
+
+// AREA 3 Logika
+function startArea3() {
+    showScreen('screen-area3');
+    const grid = document.getElementById('forest-grid');
+    grid.innerHTML = ''; // bersihkan
+    gameState.treesClicked = 0;
+    
+    angels.forEach((a, i) => {
+        const btn = document.createElement('div');
+        btn.className = "tree-item bg-white p-3 rounded-2xl flex flex-col items-center justify-center cursor-pointer shadow-md";
+        btn.innerHTML = `<div class="text-3xl mb-1">${a.icon}</div><div class="font-bold text-sm text-green-800">Pohon ${i+1}</div>`;
+        btn.onclick = () => clickTree(btn, a);
+        grid.appendChild(btn);
+    });
+    
+    playDialog("Ini Hutan Nama Malaikat. Sentuh setiap pohon untuk mengetahui 10 Malaikat yang wajib kita ketahui beserta tugasnya.", false);
+}
+
+function clickTree(el, angelObj) {
+    if(el.classList.contains('completed')) return;
+    sfx.star();
+    el.classList.add('completed');
+    el.innerHTML = `<div class="text-3xl mb-1">${angelObj.icon}</div><div class="font-bold text-sm text-green-800">${angelObj.name}</div>`;
+    
+    gameState.treesClicked++;
+    const textToSpeak = `Ini Malaikat ${angelObj.name}. Tugasnya ${angelObj.duty}.`;
+    
+    speakText(textToSpeak, () => {
+        if(gameState.treesClicked === 10) {
+            playDialog("Alhamdulillah! Kamu sudah kenal 10 Malaikat. Ayo ke Kota Anak Saleh!", true, startArea4);
+        }
+    });
+}
+
+// AREA 4 Logika
+function startArea4() {
+    showScreen('screen-area4');
+    const list = document.getElementById('good-deeds-list');
+    list.innerHTML = '';
+    
+    const deeds = [
+        "✅ Selalu Berkata Jujur",
+        "✅ Rajin Salat 5 Waktu",
+        "✅ Membantu Teman & Orang Tua"
+    ];
+    
+    let i = 0;
+    function addDeed() {
+        if (i < deeds.length) {
+            const div = document.createElement('div');
+            div.className = "bg-green-100 border-2 border-green-500 p-3 rounded-xl font-bold text-green-800 transform scale-0 transition-transform duration-500";
+            div.innerText = deeds[i];
+            list.appendChild(div);
+            sfx.click();
+            setTimeout(() => div.classList.remove('scale-0'), 50);
+            
+            speakText(deeds[i], () => {
+                i++;
+                setTimeout(addDeed, 500);
+            });
+        } else {
+            setTimeout(() => {
+                playDialog("Anak yang beriman kepada Malaikat akan memiliki perilaku yang baik karena dia tahu Malaikat mencatat amalnya. Siap untuk latihan?", true, startArea5);
+            }, 1000);
+        }
+    }
+    
+    playDialog("Bagaimana sih sikap orang yang beriman kepada Malaikat? Perhatikan contoh berikut.", false, addDeed);
+}
+
+// AREA 5 Logika (Latihan Ringan)
+function startArea5() {
+    showScreen('screen-area5');
+    playDialog("Pilih jawaban yang benar ya!", false);
+}
+
+function checkTrain(isCorrect) {
+    const feedback = document.getElementById('train-feedback');
+    feedback.classList.remove('hidden');
+    if(isCorrect) {
+        sfx.correct();
+        feedback.innerText = "⭐ Benar Sekali!";
+        feedback.className = "mt-4 text-2xl font-bold text-green-600 animate-bounce";
+        speakText("Benar sekali!", () => {
+            setTimeout(() => {
+                playDialog("Wah, kamu sudah siap ujian! Mari kita pergi ke Istana Bintang Iman.", true, startArea6);
+            }, 500);
+        });
+    } else {
+        sfx.wrong();
+        feedback.innerText = "❌ Coba lagi ya!";
+        feedback.className = "mt-4 text-2xl font-bold text-red-500";
+        speakText("Ups, kurang tepat. Ayo coba lagi.");
+    }
+}
+
+/**
+ * SISTEM EVALUASI / KUIS (AREA 6)
+ */
+const quizData = [
+    // 5 Pilihan Ganda
+    { type: 'mcq', q: "Malaikat diciptakan Allah SWT dari...", options: ["Api", "Tanah", "Cahaya", "Air"], ans: 2 },
+    { type: 'mcq', q: "Malaikat yang tugasnya menyampaikan wahyu adalah...", options: ["Mikail", "Jibril", "Israfil", "Malik"], ans: 1 },
+    { type: 'mcq', q: "Sifat malaikat di bawah ini yang benar adalah...", options: ["Suka tidur", "Pernah berbuat dosa", "Butuh makan", "Selalu taat pada Allah"], ans: 3 },
+    { type: 'mcq', q: "Malaikat yang mencatat amal baik manusia adalah...", options: ["Raqib", "Atid", "Munkar", "Nakir"], ans: 0 },
+    { type: 'mcq', q: "Sikap anak yang beriman kepada malaikat Raqib dan Atid adalah...", options: ["Suka berbohong", "Jujur walau tidak ada yang melihat", "Malas belajar", "Membantah orang tua"], ans: 1 },
+    
+    // 2 Benar/Salah
+    { type: 'tf', q: "Malaikat butuh makan dan minum agar kuat.", ans: false },
+    { type: 'tf', q: "Malaikat Ridwan bertugas menjaga pintu surga.", ans: true },
+
+    // 3 Mencocokkan (Tap & Pasangkan)
+    { type: 'match', q: "Pasangkan Nama dan Tugasnya!", pairs: [{l:"Mikail", r:"Membagi Rezeki"}, {l:"Izrail", r:"Mencabut Nyawa"}] },
+    { type: 'match', q: "Pasangkan Nama dan Tugasnya!", pairs: [{l:"Munkar", r:"Tanya di Kubur"}, {l:"Malik", r:"Menjaga Neraka"}] },
+    { type: 'match', q: "Pasangkan Nama dan Tugasnya!", pairs: [{l:"Israfil", r:"Tiup Sangkakala"}, {l:"Atid", r:"Catat Amal Buruk"}] }
+];
+
+let currentQ = 0;
+
+function startArea6() {
+    showScreen('screen-area6');
+    gameState.score = 0;
+    gameState.correct = 0;
+    gameState.wrong = 0;
+    currentQ = 0;
+    
+    playDialog("Ini adalah ujian terakhir untuk mendapatkan Bintang Keimanan. Semangat!", false, loadQuestion);
+}
+
+function loadQuestion() {
+    if (currentQ >= quizData.length) {
+        finishGame();
+        return;
+    }
+
+    const qData = quizData[currentQ];
+    document.getElementById('quiz-progress').innerText = `${currentQ + 1}/10`;
+    document.getElementById('quiz-score').innerText = gameState.correct * 10;
+    document.getElementById('quiz-question').innerText = qData.q;
+    speakText(qData.q);
+
+    const optContainer = document.getElementById('quiz-options');
+    const matchContainer = document.getElementById('quiz-match');
+    
+    optContainer.innerHTML = '';
+    
+    if (qData.type === 'mcq') {
+        optContainer.classList.remove('hidden');
+        matchContainer.classList.add('hidden');
+        qData.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = "bg-blue-100 text-blue-900 border-2 border-blue-500 p-3 rounded-xl font-bold text-lg text-left hover:bg-blue-200";
+            btn.innerText = opt;
+            btn.onclick = () => submitAnswer(idx === qData.ans);
+            optContainer.appendChild(btn);
+        });
+    } else if (qData.type === 'tf') {
+        optContainer.classList.remove('hidden');
+        matchContainer.classList.add('hidden');
+        const btnT = document.createElement('button');
+        btnT.className = "bg-green-100 text-green-900 border-2 border-green-500 p-4 rounded-xl font-bold text-xl hover:bg-green-200";
+        btnT.innerText = "✅ BENAR";
+        btnT.onclick = () => submitAnswer(qData.ans === true);
+        
+        const btnF = document.createElement('button');
+        btnF.className = "bg-red-100 text-red-900 border-2 border-red-500 p-4 rounded-xl font-bold text-xl hover:bg-red-200";
+        btnF.innerText = "❌ SALAH";
+        btnF.onclick = () => submitAnswer(qData.ans === false);
+        
+        optContainer.appendChild(btnT);
+        optContainer.appendChild(btnF);
+    } else if (qData.type === 'match') {
+        optContainer.classList.add('hidden');
+        matchContainer.classList.remove('hidden');
+        setupMatching(qData.pairs);
+    }
+}
+
+// Logika Matching (Tap & Pasangkan)
+let matchSelectedLeft = null;
+let matchPairsSolved = 0;
+let totalPairs = 0;
+
+function setupMatching(pairs) {
+    const leftDiv = document.getElementById('match-left');
+    const rightDiv = document.getElementById('match-right');
+    leftDiv.innerHTML = ''; rightDiv.innerHTML = '';
+    
+    matchSelectedLeft = null;
+    matchPairsSolved = 0;
+    totalPairs = pairs.length;
+
+    // Acak urutan kanan
+    let rightItems = pairs.map((p, i) => ({text: p.r, id: i}));
+    rightItems = rightItems.sort(() => Math.random() - 0.5);
+
+    pairs.forEach((p, i) => {
+        // Kiri
+        const btnL = document.createElement('button');
+        btnL.className = "match-btn bg-white text-gray-800 border-2 border-gray-300 p-3 rounded-lg font-bold text-sm shadow-sm";
+        btnL.innerText = p.l;
+        btnL.onclick = () => {
+            sfx.click();
+            document.querySelectorAll('#match-left .match-btn').forEach(b => b.classList.remove('selected'));
+            btnL.classList.add('selected');
+            matchSelectedLeft = i;
+        };
+        leftDiv.appendChild(btnL);
+    });
+
+    rightItems.forEach((item) => {
+        // Kanan
+        const btnR = document.createElement('button');
+        btnR.className = "match-btn bg-white text-gray-800 border-2 border-gray-300 p-3 rounded-lg font-bold text-sm shadow-sm";
+        btnR.innerText = item.text;
+        btnR.onclick = () => {
+            if(matchSelectedLeft !== null) {
+                if(matchSelectedLeft === item.id) {
+                    // Benar
+                    sfx.correct();
+                    btnR.classList.add('matched');
+                    document.querySelectorAll('#match-left .match-btn')[matchSelectedLeft].classList.add('matched');
+                    document.querySelectorAll('#match-left .match-btn')[matchSelectedLeft].classList.remove('selected');
+                    matchSelectedLeft = null;
+                    matchPairsSolved++;
+                    if(matchPairsSolved === totalPairs) {
+                        setTimeout(() => submitAnswer(true), 500);
+                    }
+                } else {
+                    // Salah
+                    sfx.wrong();
+                    btnR.classList.add('animate-shake', 'bg-red-200');
+                    setTimeout(() => btnR.classList.remove('animate-shake', 'bg-red-200'), 500);
+                    speakText("Ups, kurang tepat pasangannya.");
+                }
+            } else {
+                sfx.wrong();
+                speakText("Pilih kotak kiri dulu ya!");
+            }
+        };
+        rightDiv.appendChild(btnR);
+    });
+}
+
+
+function submitAnswer(isCorrect) {
+    // Matikan klik opsi
+    document.getElementById('quiz-options').style.pointerEvents = 'none';
+    
+    if (isCorrect) {
+        sfx.star();
+        gameState.correct++;
+        speakText("MasyaAllah, benar!", nextQuestion);
+    } else {
+        sfx.wrong();
+        gameState.wrong++;
+        speakText("Yuk kita coba lagi. Jawabanmu kurang tepat.", nextQuestion);
+    }
+}
+
+function nextQuestion() {
+    currentQ++;
+    document.getElementById('quiz-options').style.pointerEvents = 'auto';
+    loadQuestion();
+}
+
+function finishGame() {
+    showScreen('screen-certificate');
+    document.getElementById('guide-character').classList.add('hidden'); // Sembunyikan guide
+    
+    const finalScore = gameState.correct * 10;
+    document.getElementById('res-correct').innerText = gameState.correct;
+    document.getElementById('res-wrong').innerText = gameState.wrong;
+    document.getElementById('res-score').innerText = finalScore;
+    
+    if(finalScore >= 80) {
+        sfx.star();
+        document.getElementById('cert-box').classList.remove('hidden');
+        document.getElementById('cert-name').innerText = gameState.playerName || "Anak Saleh";
+        speakText(`Alhamdulillah! ${gameState.playerName} berhasil mendapatkan Bintang Keimanan dan predikat Sahabat Malaikat. Selamat ya!`);
+    } else {
+        document.getElementById('fail-box').classList.remove('hidden');
+        speakText(`Alhamdulillah, petualangan selesai. Nilai kamu ${finalScore}. Tetap semangat belajar ya!`);
+    }
+}
+</script>
+</body>
+</html>
